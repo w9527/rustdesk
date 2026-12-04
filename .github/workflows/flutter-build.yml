@@ -23,7 +23,6 @@ on:
 env:
   SCITER_RUST_VERSION: "1.75" # https://github.com/rustdesk/rustdesk/discussions/7503, also 1.78 has ABI change which causes our sciter version not working, https://blog.rust-lang.org/2024/03/30/i128-layout-update.html
   RUST_VERSION: "1.75" # sciter failed on m1 with 1.78 because of https://blog.rust-lang.org/2024/03/30/i128-layout-update.html
-  MAC_RUST_VERSION: "1.81" # 1.81 is requred for macos, because of https://github.com/yury/cidre requires 1.81
   CARGO_NDK_VERSION: "3.1.2"
   SCITER_ARMV7_CMAKE_VERSION: "3.29.7"
   SCITER_NASM_DEBVERSION: "2.15.05-1"
@@ -34,15 +33,11 @@ env:
   FLUTTER_VERSION: "3.24.5"
   ANDROID_FLUTTER_VERSION: "3.24.5"
   # Windows arm64 only: the first stable Flutter to ship a native arm64 Windows Dart SDK +
-  # engine is 3.44. Every other platform except macOS arm64 (below) stays on FLUTTER_VERSION
+  # engine is 3.44. Every other platform stays on FLUTTER_VERSION
   # (3.24.5) until Windows 7 support is restored after the upstream-wide Flutter bump. The 3.44
   # jobs patch the few 3.44-only source/pubspec changes on the fly (see "Patch RustDesk sources
   # for Flutter 3.44").
   FLUTTER_WINDOWS_ARM_VERSION: "3.44.9"
-  # macOS arm64 only: 3.24.5's engine crashes in attributedSubstringForProposedRange
-  # (https://github.com/rustdesk/rustdesk/issues/16817, https://github.com/flutter/flutter/issues/153157).
-  # x86_64 stays on FLUTTER_VERSION: 3.44's FlutterMacOS needs macOS 10.15 there, and it targets 10.14.
-  FLUTTER_MACOS_ARM_VERSION: "3.44.9"
   # linux riscv64: the same 3.44 release as the arm64 builds and the 3.44 bridge. Flutter publishes
   # no riscv64 engine; rustdesk-org/flutter-engine builds one per engine version (meta-flutter's
   # riscv64 build, on a GitHub-hosted runner, with provenance attestation). A new
@@ -70,7 +65,6 @@ env:
   NDK_VERSION: "r28c"
   #signing keys env variable checks
   ANDROID_SIGNING_KEY: "${{ secrets.ANDROID_SIGNING_KEY }}"
-  MACOS_P12_BASE64: "${{ secrets.MACOS_P12_BASE64 }}"
   UPLOAD_ARTIFACT: "${{ inputs.upload-artifact }}"
   PUBLISH_UPDATE_METADATA: "${{ inputs.publish-update-metadata }}"
   SIGN_BASE_URL: "${{ secrets.SIGN_BASE_URL }}-2"
@@ -307,9 +301,8 @@ jobs:
           fi
 
       - name: Patch RustDesk sources for Flutter 3.44 (arm64)
-        # arm64 is on Flutter 3.44 (as is macOS arm64); apply its source/pubspec deltas on the fly
-        # (shared with the macOS arm64 build and the 3.44 bridge job) so the committed sources
-        # stay on Flutter 3.24.5.
+        # arm64 is on Flutter 3.44; apply its source/pubspec deltas on the fly
+        # so the committed sources stay on Flutter 3.24.5.
         # The script also patches pubspec.lock for the bumped deps.
         if: ${{ matrix.job.arch == 'aarch64' }}
         shell: bash
@@ -939,8 +932,6 @@ jobs:
             --artifact "./artifacts/rustdesk-${VERSION}-aarch64.exe" \
             --artifact "./artifacts/rustdesk-${VERSION}-aarch64.msi" \
             --artifact "./artifacts/rustdesk-${VERSION}-x86-sciter.exe" \
-            --artifact "./artifacts/rustdesk-${VERSION}-aarch64.dmg" \
-            --artifact "./artifacts/rustdesk-${VERSION}-x86_64.dmg" \
             --version "$VERSION" --release-id "$TAG_NAME" \
             --package-id rustdesk \
             --release-base-url https://github.com/rustdesk/rustdesk/releases/download
@@ -957,8 +948,6 @@ jobs:
             ./artifacts/rustdesk-${{ env.VERSION }}-aarch64.exe
             ./artifacts/rustdesk-${{ env.VERSION }}-aarch64.msi
             ./artifacts/rustdesk-${{ env.VERSION }}-x86-sciter.exe
-            ./artifacts/rustdesk-${{ env.VERSION }}-aarch64.dmg
-            ./artifacts/rustdesk-${{ env.VERSION }}-x86_64.dmg
 
       # The release action replaces same-name assets, so keep published sidecars
       # until replacements are ready.
@@ -2044,7 +2033,7 @@ jobs:
             res/rustdesk-${{ env.VERSION }}*.zst
 
   # Cross-built on x86_64 against Ubuntu 24.04's riscv64 ports archive, with Flutter 3.44 (the
-  # Windows/macOS arm64 source patches, lock diff and bridge) and rustdesk-org's riscv64 engine.
+  # Windows arm64 source patches, lock diff and bridge) and rustdesk-org's riscv64 engine.
   # vcpkg has no riscv64 support here, so libvpx and libaom are built from the sources and versions
   # of the res/vcpkg overlay ports and linked statically, as vcpkg links them on x86_64 and aarch64:
   # their sonames change between distribution releases. opus, libyuv and libsodium, whose sonames
@@ -2335,7 +2324,7 @@ jobs:
     if: ${{ inputs.upload-artifact }}
     needs: [validate-update-metadata-keys]
     runs-on: ${{ matrix.job.on }}
-    name: build-rustdesk-linux-sciter ${{ matrix.job.target }}
+    name: build rustdesk linux-sciter ${{ matrix.job.target }}
     strategy:
       fail-fast: false
       matrix:
